@@ -2,12 +2,7 @@
 
 ## Overview
 
-An automated API acceptance testing framework covering
-nine mandatory assessment scenarios against the DummyJSON API.
-
-The framework separates API interactions, response models,
-test data, configuration and behaviour-driven test scenarios
-to support maintainability and extensibility.
+C# API acceptance tests for the nine mandatory DummyJSON assessment scenarios.
 
 ## Technology Stack
 
@@ -91,44 +86,10 @@ environment variable.
 
 ## Engineering Decisions
 
-### Separation of Responsibilities
-
-API clients encapsulate endpoint interactions.
-Step definitions describe test behaviour and assertions.
-Models represent request and response contracts.
-Test data is maintained separately from test logic.
-
-This reduces duplication and limits the impact of
-changes to individual endpoints or test data.
-
-### Behaviour-Driven Testing
-
-Gherkin scenarios provide readable acceptance criteria
-and traceability between assessment requirements
-and automated implementation.
-
-### Scenario Isolation
-
-Scenario-specific state and API request contexts
-reduce the risk of state leaking between scenarios.
-
-Tests are designed without dependencies on the
-execution order of other scenarios.
-
-### Reusable Assertions
-
-Common HTTP status validation is centralised.
-
-Failure messages include the affected endpoint,
-expected status and actual status to support diagnosis.
-
-### Test Data
-
-Expected values and reusable request data are
-centralised where appropriate.
-
-Dynamic calculations are preferred where expected
-results can be independently derived from source data.
+- API clients own endpoint requests; Gherkin step definitions own assertions. Request and response models and reusable test data are kept separate from both.
+- Scenario hooks create and dispose API request contexts; scenario-specific response state avoids sharing responses between scenarios.
+- A shared HTTP status assertion reports the endpoint, expected status and actual status.
+- Expected values are centralised where appropriate; cart totals are calculated from product endpoint data rather than copied from the cart response.
 
 ## Test Design
 
@@ -202,104 +163,50 @@ behaviour observed during manual API exploration.
 
 ## Assumptions and Limitations
 
-### Simulated Write Operations
+| Limitation | Implication or proposed mitigation |
+|---|---|
+| Simulated writes | DummyJSON does not persist creates, updates or deletes. Validate returned attributes; use a persistent test environment for transactional checks. |
+| External API dependency | Availability, connectivity, rate limiting and dataset changes can affect results. Classify infrastructure failures separately and use controlled test data where possible. |
+| Shared test oracle | Comparing endpoints can miss defects common to both. Use independently maintained reference data where available. |
+| Scenario isolation | Scenario-level isolation is implemented; parallel execution safety has not been independently verified. Verify concurrent execution before enabling it. |
+| Financial rounding | Expectations reflect observed API behaviour; confirm rounding rules with the business in a production system. |
+| Ambiguous requirements | "Card" is interpreted as cart; discount interpretations are documented above. Neither interpretation has been formally clarified with the requirement owner. |
 
-DummyJSON simulates create, update and delete operations
-without permanently modifying the underlying dataset.
-
-Write scenarios therefore validate HTTP responses
-and returned attributes rather than persistent
-database changes.
-
-The assessment's reference to deleting a "Card"
-is interpreted as deleting a cart, based on the
-surrounding cart requirements.
-
-### External API Dependency
-
-DummyJSON is an external service.
-
-Availability, network connectivity, rate limiting
-and changes to the underlying dataset may affect
-test execution.
-
-Automatic test retries have not been introduced
-to avoid masking genuine failures.
-
-Some expected results depend on the current
-DummyJSON dataset.
-
-Comparisons between endpoints may not detect defects
-that affect both the reference and target responses.
+Automatic test retries are not configured to avoid masking genuine failures.
 
 ## Additional Risk-Based Coverage
 
-The current automated scope prioritises the nine
-mandatory assessment scenarios.
+The automated suite covers the nine mandatory acceptance scenarios. Further coverage would be prioritised according to business impact, likelihood of failure and environment suitability.
 
-Further coverage could include:
+| Priority | Risk area | Proposed coverage |
+|---|---|---|
+| High | Authentication and authorisation | Invalid credentials, missing, invalid and expired tokens, unauthorised resource access |
+| High | Financial integrity | Invalid quantities, discount combinations and rounding boundaries |
+| High | Data integrity | Missing attributes, invalid types, null values and boundary values |
+| High | API contracts | Required response properties, data types and nested structures |
+| Medium | Functional error handling | Invalid identifiers, pagination boundaries, empty results and repeated deletion |
+| Medium | Service resilience | Rate limiting, timeouts and transient failures |
+| Medium | Performance | Response times and load testing in a suitable, authorised environment |
 
-- Invalid credentials and missing authentication tokens.
-- Invalid and expired access tokens.
-- Missing mandatory user attributes.
-- Invalid user attribute types and boundary values.
-- Invalid product identifiers.
-- Pagination boundaries and empty results.
-- Invalid cart quantities and product identifiers.
-- Repeated deletion and nonexistent cart identifiers.
-- Rate limiting and transient service failures.
-- Response schema and contract validation.
-- Performance and response time testing.
+An invalid authentication token was manually verified to return HTTP 401. This scenario has not been automated.
 
-An invalid authentication token was investigated
-manually and returned HTTP 401.
-
-These additional scenarios are not represented as
-completed automated coverage.
+The proposed scenarios remain outside the current automated scope. Expected behaviour would need to be confirmed against the API contract before implementation.
 
 ## Continuous Integration
 
-The GitHub Actions workflow is configured to run on:
+GitHub Actions runs on pushes, pull requests and manual triggers. An Ubuntu runner checks out the repository, installs the SDK specified in global.json, restores dependencies, builds and executes the tests. TRX artifact publication is attempted even when tests fail.
 
-- Push
-- Pull request
-- Manual workflow execution
-
-The workflow uses an Ubuntu runner and performs:
-
-1. Repository checkout.
-2. .NET SDK setup using global.json.
-3. Dependency restoration.
-4. Framework compilation.
-5. Automated regression execution.
-6. TRX test report publication.
-
-Test report publication is attempted even when
-test execution fails.
-
-The workflow is available under the Actions tab
-of the GitHub repository.
+See the [Actions dashboard](https://github.com/kaymaz95/tfl-api-automation/actions).
 
 ## Execution Evidence
 
-Final local regression:
+| Execution | Result |
+|---|---|
+| Final local regression | 9 passed, 0 failed, 0 skipped |
+| Clean-clone regression | 9 passed, 0 failed, 0 skipped |
+| GitHub Actions regression | [Successful run](https://github.com/kaymaz95/tfl-api-automation/actions/runs/48534947430) |
 
-- Total scenarios: 9
-- Passed: 9
-- Failed: 0
-- Skipped: 0
-
-Clean-clone regression:
-
-- Total scenarios: 9
-- Passed: 9
-- Failed: 0
-- Skipped: 0
-
-Assertion effectiveness was also verified by deliberately
-introducing an incorrect expected HTTP status,
-observing the resulting failure and restoring
-the correct expectation.
+Assertion effectiveness was verified by changing an expected HTTP status, observing the failure, restoring the expectation and rerunning the test successfully.
 
 ## AI Usage Disclosure
 
